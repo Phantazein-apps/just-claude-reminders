@@ -1,8 +1,22 @@
 import { escapeJS } from "../utils.js";
 /**
  * JXA serializer for a single reminder.
+ * Uses local date formatting to avoid UTC off-by-one issues with toISOString().
  */
 const SERIALIZE_REMINDER = `
+function formatLocalDate(d) {
+  if (!d) return null;
+  var y = d.getFullYear();
+  var m = ('0' + (d.getMonth() + 1)).slice(-2);
+  var day = ('0' + d.getDate()).slice(-2);
+  var h = d.getHours();
+  var min = d.getMinutes();
+  var sec = d.getSeconds();
+  if (h === 0 && min === 0 && sec === 0) {
+    return y + '-' + m + '-' + day;
+  }
+  return y + '-' + m + '-' + day + 'T' + ('0'+h).slice(-2) + ':' + ('0'+min).slice(-2) + ':' + ('0'+sec).slice(-2);
+}
 function serializeReminder(r) {
   var dd = r.dueDate();
   var rd = r.remindMeDate();
@@ -12,9 +26,9 @@ function serializeReminder(r) {
     name: r.name(),
     body: r.body() || null,
     completed: r.completed(),
-    completionDate: cd ? cd.toISOString() : null,
-    dueDate: dd ? dd.toISOString() : null,
-    remindMeDate: rd ? rd.toISOString() : null,
+    completionDate: formatLocalDate(cd),
+    dueDate: formatLocalDate(dd),
+    remindMeDate: formatLocalDate(rd),
     priority: r.priority(),
     flagged: r.flagged(),
     list: r.container().name()

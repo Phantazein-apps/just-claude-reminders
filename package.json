@@ -1,6 +1,6 @@
 {
   "name": "reminders-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server for Apple Reminders — read, create, complete, and delete reminders via JXA",
   "type": "module",
   "main": "dist/index.js",
