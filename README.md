@@ -1,8 +1,21 @@
-# just-claude-reminders
+<div align="center">
 
-MCP server for Apple Reminders on macOS. Read, create, update, complete, and delete reminders directly from Claude.
+<img src="assets/banner.svg" alt="just-claude-reminders — Apple Reminders, driven by Claude over MCP" width="100%">
 
-Built with JavaScript for Automation (JXA) and the [Model Context Protocol](https://modelcontextprotocol.io).
+<p>
+  <a href="https://github.com/Phantazein-apps/just-claude-reminders/releases/latest"><img src="https://img.shields.io/github/v/release/Phantazein-apps/just-claude-reminders?style=flat-square&labelColor=000000&color=ff0018&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-f4f2ee?style=flat-square&labelColor=000000&logo=apple&logoColor=white" alt="macOS">
+  <img src="https://img.shields.io/badge/Claude-MCP-ff0018?style=flat-square&labelColor=000000" alt="Claude MCP">
+  <img src="https://img.shields.io/badge/license-MIT-a8a5a0?style=flat-square&labelColor=000000" alt="MIT license">
+</p>
+
+**MCP server for Apple Reminders — read, create, update, complete, and delete reminders directly from Claude.**
+
+<sub>Built with JavaScript for Automation (JXA) and the <a href="https://modelcontextprotocol.io">Model Context Protocol</a><br>Part of the <a href="https://phantazein.com">Phantazein</a> toolkit</sub>
+
+</div>
+
+---
 
 ## Features
 
@@ -156,3 +169,9 @@ Full privacy policy: [https://privacy.phantazein.com/just-claude-reminders](http
 ## License
 
 [MIT](LICENSE)
+
+---
+
+<div align="center">
+<sub>Built by <a href="https://phantazein.com">Phantazein</a> · <a href="https://github.com/Phantazein-apps">more tools →</a></sub>
+</div>
