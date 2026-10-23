@@ -1,15 +1,15 @@
 #!/bin/bash
 # Just Claude Reminders Installer
-# Usage: curl -fsSL https://raw.githubusercontent.com/Phantazein-apps/just-claude-reminders/main/install-just-claude-reminders | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/Phantazein-apps/just-claude-reminders/master/install-just-claude-reminders | bash
 
 set -e
 
-INSTALLER_URL="https://raw.githubusercontent.com/Phantazein-apps/just-claude-reminders/main/installer.py"
+INSTALLER_URL="https://raw.githubusercontent.com/Phantazein-apps/just-claude-reminders/master/installer.py"
 
 # When piped from curl, bash stdin is the pipe — not the terminal.
 # Re-exec with /dev/tty so interactive prompts work.
 if [ ! -t 0 ]; then
-  exec bash <(curl -fsSL "https://raw.githubusercontent.com/Phantazein-apps/just-claude-reminders/main/install-just-claude-reminders") </dev/tty
+  exec bash <(curl -fsSL "https://raw.githubusercontent.com/Phantazein-apps/just-claude-reminders/master/install-just-claude-reminders") </dev/tty
 fi
 
 echo ""

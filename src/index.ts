@@ -7,7 +7,7 @@ import { registerWriteTools } from "./tools/write.js";
 
 const server = new McpServer({
   name: "Apple Reminders",
-  version: "1.0.0",
+  version: "1.2.0",
 });
 
 registerReadTools(server);

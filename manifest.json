@@ -1,0 +1,63 @@
+{
+  "manifest_version": "0.3",
+  "name": "Apple Reminders",
+  "version": "1.2.0",
+  "description": "Read, create, update, complete, and delete Apple Reminders directly from Claude, including shared lists and lists inside groups. Uses EventKit on macOS 13+.",
+  "author": {
+    "name": "Phantazein Apps",
+    "url": "https://github.com/Phantazein-apps"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Phantazein-apps/just-claude-reminders"
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin"
+    ]
+  },
+  "privacy_policies": [
+    "https://privacy.phantazein.com/just-claude-reminders"
+  ],
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "reminders_get_reminders",
+      "description": "List reminders from Apple Reminders with optional filters (list name or ID, completion status, text search) and pagination."
+    },
+    {
+      "name": "reminders_get_reminder",
+      "description": "Returns full details of a single reminder by its unique ID."
+    },
+    {
+      "name": "reminders_get_lists",
+      "description": "List all reminder lists, including shared lists and lists inside groups, with names, colors and IDs."
+    },
+    {
+      "name": "reminders_create_reminder",
+      "description": "Create a new reminder with title, notes, due date, alert time, priority, and flag."
+    },
+    {
+      "name": "reminders_update_reminder",
+      "description": "Update an existing reminder by ID or move it to another list. Supports partial updates for title, notes, due date, alert, priority, and flag."
+    },
+    {
+      "name": "reminders_complete_reminder",
+      "description": "Mark a reminder as complete in Apple Reminders."
+    },
+    {
+      "name": "reminders_delete_reminder",
+      "description": "Permanently delete a reminder from Apple Reminders."
+    }
+  ]
+}

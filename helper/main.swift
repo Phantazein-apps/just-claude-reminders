@@ -46,9 +46,11 @@ func ensureAccess() throws {
 
 // MARK: - Dates
 
+// Local offset (e.g. +01:00) rather than Z, so dates read naturally in the user's timezone.
 let isoFull: ISO8601DateFormatter = {
   let f = ISO8601DateFormatter()
   f.formatOptions = [.withInternetDateTime]
+  f.timeZone = TimeZone.current
   return f
 }()
 

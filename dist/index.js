@@ -21209,7 +21209,7 @@ function registerWriteTools(server2) {
     }).strict(),
     annotations: {
       readOnlyHint: false,
-      destructiveHint: true,
+      destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false
     }
@@ -21246,7 +21246,7 @@ function registerWriteTools(server2) {
     }).strict(),
     annotations: {
       readOnlyHint: false,
-      destructiveHint: true,
+      destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false
     }
@@ -21301,7 +21301,7 @@ function registerWriteTools(server2) {
 // dist/index.js
 var server = new McpServer({
   name: "Apple Reminders",
-  version: "1.0.0"
+  version: "1.2.0"
 });
 registerReadTools(server);
 registerWriteTools(server);
