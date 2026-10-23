@@ -7,11 +7,13 @@ export interface Reminder {
     dueDate: string | null;
     remindMeDate: string | null;
     priority: number;
-    flagged: boolean;
-    list: string;
+    list: string | null;
+    listId: string | null;
 }
 export interface ReminderList {
     id: string;
     name: string;
     color: string | null;
+    account: string;
+    writable: boolean;
 }

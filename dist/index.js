@@ -21012,124 +21012,45 @@ var StdioServerTransport = class {
 
 // dist/utils.js
 import { execFile } from "node:child_process";
-function escapeJS(str) {
-  return str.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r");
-}
-async function runJXA(script) {
+import { fileURLToPath } from "node:url";
+var HELPER_PATH = fileURLToPath(new URL("../bin/reminders-helper", import.meta.url));
+async function runHelper(command, args = {}) {
+  const payload = JSON.stringify(Object.fromEntries(Object.entries(args).filter(([, v]) => v !== void 0)));
   return new Promise((resolve, reject) => {
-    execFile("osascript", ["-l", "JavaScript", "-e", script], { timeout: 3e4, maxBuffer: 10 * 1024 * 1024 }, (error2, stdout, stderr) => {
+    execFile(HELPER_PATH, [command, payload], { timeout: 6e4, maxBuffer: 20 * 1024 * 1024 }, (error2, stdout, stderr) => {
       if (error2) {
-        const msg = stderr || error2.message;
-        if (msg.includes("-1728")) {
-          reject(new Error("Item not found. It may have been deleted."));
-        } else if (msg.includes("-600")) {
-          reject(new Error("Reminders is not running. Please open the Reminders app."));
-        } else if (msg.includes("-1743")) {
-          reject(new Error("Permission denied. Grant automation access in System Settings \u2192 Privacy & Security \u2192 Automation."));
-        } else {
-          reject(new Error(`JXA error: ${msg}`));
-        }
-        return;
-      }
-      const trimmed = stdout.trim();
-      if (!trimmed) {
-        resolve(void 0);
+        reject(new Error(stderr.trim() || error2.message));
         return;
       }
       try {
-        resolve(JSON.parse(trimmed));
+        resolve(JSON.parse(stdout));
       } catch {
-        resolve(trimmed);
+        reject(new Error(`Unexpected helper output: ${stdout.slice(0, 200)}`));
       }
     });
   });
 }
-
-// dist/applescript/queries.js
-var SERIALIZE_REMINDER = `
-function serializeReminder(r) {
-  var dd = r.dueDate();
-  var rd = r.remindMeDate();
-  var cd = r.completionDate();
-  return {
-    id: r.id(),
-    name: r.name(),
-    body: r.body() || null,
-    completed: r.completed(),
-    completionDate: cd ? cd.toISOString() : null,
-    dueDate: dd ? dd.toISOString() : null,
-    remindMeDate: rd ? rd.toISOString() : null,
-    priority: r.priority(),
-    flagged: r.flagged(),
-    list: r.container().name()
-  };
+function escapeJS(str) {
+  return JSON.stringify(str).slice(1, -1);
 }
-`;
-function getListsScript() {
-  return `
-    var app = Application("Reminders");
-    var lists = app.lists();
-    var result = [];
-    for (var i = 0; i < lists.length; i++) {
-      var l = lists[i];
-      result.push({
-        id: l.id(),
-        name: l.name(),
-        color: l.color() || null
-      });
-    }
-    JSON.stringify(result);
+async function setFlagged(id, flagged) {
+  const script = `
+    var rems = Application("Reminders").reminders.whose({id: {"=": "x-apple-reminder://${escapeJS(id)}"}});
+    if (rems.length === 0) { "false"; } else { rems[0].flagged = ${flagged}; "true"; }
   `;
-}
-function getRemindersScript(options) {
-  const { listName, completed, search, limit = 50, offset = 0 } = options;
-  const listFilter = listName ? `var container = app.lists.byName("${escapeJS(listName)}"); var rems = container.reminders();` : `var rems = app.reminders();`;
-  const completedFilter = completed === true ? `rems = rems.filter(function(r) { return r.completed(); });` : completed === false ? `rems = rems.filter(function(r) { return !r.completed(); });` : "";
-  const searchFilter = search ? `rems = rems.filter(function(r) {
-        var n = (r.name() || "").toLowerCase();
-        var b = (r.body() || "").toLowerCase();
-        var q = "${escapeJS(search.toLowerCase())}";
-        return n.indexOf(q) !== -1 || b.indexOf(q) !== -1;
-      });` : "";
-  return `
-    ${SERIALIZE_REMINDER}
-    var app = Application("Reminders");
-    ${listFilter}
-    ${completedFilter}
-    ${searchFilter}
-    var total = rems.length;
-    var start = Math.min(${offset}, total);
-    var end = Math.min(start + ${limit}, total);
-    var items = [];
-    for (var i = start; i < end; i++) {
-      items.push(serializeReminder(rems[i]));
-    }
-    JSON.stringify({
-      items: items,
-      total_available: total,
-      offset: ${offset},
-      limit: ${limit},
-      has_more: end < total
-    });
-  `;
-}
-function getReminderByIdScript(id) {
-  return `
-    ${SERIALIZE_REMINDER}
-    var app = Application("Reminders");
-    var rems = app.reminders.whose({id: {"=": "${escapeJS(id)}"}});
-    if (rems.length === 0) throw new Error("Reminder not found: ${escapeJS(id)}");
-    JSON.stringify(serializeReminder(rems[0]));
-  `;
+  return new Promise((resolve) => {
+    execFile("osascript", ["-l", "JavaScript", "-e", script], { timeout: 6e4 }, (error2, stdout) => resolve(!error2 && stdout.trim() === "true"));
+  });
 }
 
 // dist/tools/read.js
 function registerReadTools(server2) {
   server2.registerTool("reminders_get_reminders", {
     title: "List reminders",
-    description: "List reminders from Apple Reminders with optional filters and pagination.\n\nArgs:\n  - listName: Filter by reminder list name\n  - completed: Filter by completion status (true/false/omit for all)\n  - search: Case-insensitive substring match against title and notes\n  - limit: Max results to return (default 50, max 200)\n  - offset: Number of results to skip for pagination (default 0)\n\nReturns: { items: Reminder[], total_available, offset, limit, has_more }",
+    description: "List reminders from Apple Reminders with optional filters and pagination. Covers every list, including shared lists and lists inside groups.\n\nArgs:\n  - listName: Filter by reminder list name\n  - listId: Filter by list ID (from reminders_get_lists); wins over listName\n  - completed: Filter by completion status (true/false/omit for all)\n  - search: Case-insensitive substring match against title and notes\n  - limit: Max results to return (default 50, max 200)\n  - offset: Number of results to skip for pagination (default 0)\n\nReturns: { items: Reminder[], total_available, offset, limit, has_more }",
     inputSchema: external_exports.object({
       listName: external_exports.string().optional().describe("Filter by reminder list name"),
+      listId: external_exports.string().optional().describe("Filter by list ID (from reminders_get_lists)"),
       completed: external_exports.boolean().optional().describe("Filter by completion status"),
       search: external_exports.string().optional().describe("Case-insensitive substring match against title and notes"),
       limit: external_exports.number().min(1).max(200).default(50).optional().describe("Max results to return (default 50)"),
@@ -21143,13 +21064,14 @@ function registerReadTools(server2) {
     }
   }, async (params) => {
     try {
-      const result = await runJXA(getRemindersScript({
+      const result = await runHelper("get", {
         listName: params.listName,
+        listId: params.listId,
         completed: params.completed,
         search: params.search,
         limit: params.limit ?? 50,
         offset: params.offset ?? 0
-      }));
+      });
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };
@@ -21176,7 +21098,7 @@ function registerReadTools(server2) {
     }
   }, async (params) => {
     try {
-      const result = await runJXA(getReminderByIdScript(params.id));
+      const result = await runHelper("get-one", { id: params.id });
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };
@@ -21191,7 +21113,7 @@ function registerReadTools(server2) {
   });
   server2.registerTool("reminders_get_lists", {
     title: "List reminder lists",
-    description: "List all reminder lists in Apple Reminders.\n\nReturns: Array of { id, name, color }",
+    description: "List all reminder lists in Apple Reminders, including shared lists and lists inside groups.\n\nReturns: Array of { id, name, color, account, writable }",
     inputSchema: external_exports.object({}).strict(),
     annotations: {
       readOnlyHint: true,
@@ -21201,7 +21123,7 @@ function registerReadTools(server2) {
     }
   }, async () => {
     try {
-      const result = await runJXA(getListsScript());
+      const result = await runHelper("lists");
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };
@@ -21216,90 +21138,26 @@ function registerReadTools(server2) {
   });
 }
 
-// dist/applescript/mutations.js
-function jxaDateExpr(dateStr) {
-  if (!dateStr)
-    return "null";
-  return `new Date("${escapeJS(dateStr)}")`;
-}
-function createReminderScript(options) {
-  const { title, notes, listName, dueDate, remindMeDate, priority, flagged } = options;
-  const props = [`name: "${escapeJS(title)}"`];
-  if (notes)
-    props.push(`body: "${escapeJS(notes)}"`);
-  if (dueDate)
-    props.push(`dueDate: ${jxaDateExpr(dueDate)}`);
-  if (remindMeDate)
-    props.push(`remindMeDate: ${jxaDateExpr(remindMeDate)}`);
-  if (priority !== void 0)
-    props.push(`priority: ${priority}`);
-  if (flagged !== void 0)
-    props.push(`flagged: ${flagged}`);
-  const containerExpr = listName ? `app.lists.byName("${escapeJS(listName)}")` : `app.defaultList()`;
-  return `
-    var app = Application("Reminders");
-    var container = ${containerExpr};
-    var r = app.Reminder({${props.join(", ")}});
-    container.reminders.push(r);
-    JSON.stringify({ id: r.id(), name: r.name() });
-  `;
-}
-function updateReminderScript(options) {
-  const { id, title, notes, dueDate, remindMeDate, priority, flagged } = options;
-  const updates = [];
-  if (title !== void 0)
-    updates.push(`r.name = "${escapeJS(title)}";`);
-  if (notes !== void 0)
-    updates.push(`r.body = "${escapeJS(notes)}";`);
-  if (dueDate !== void 0)
-    updates.push(`r.dueDate = ${jxaDateExpr(dueDate)};`);
-  if (remindMeDate !== void 0)
-    updates.push(`r.remindMeDate = ${jxaDateExpr(remindMeDate)};`);
-  if (priority !== void 0)
-    updates.push(`r.priority = ${priority};`);
-  if (flagged !== void 0)
-    updates.push(`r.flagged = ${flagged};`);
-  return `
-    var app = Application("Reminders");
-    var rems = app.reminders.whose({id: {"=": "${escapeJS(id)}"}});
-    if (rems.length === 0) throw new Error("Reminder not found: ${escapeJS(id)}");
-    var r = rems[0];
-    ${updates.join("\n    ")}
-    JSON.stringify({ success: true, id: r.id(), name: r.name() });
-  `;
-}
-function completeReminderScript(id) {
-  return `
-    var app = Application("Reminders");
-    var rems = app.reminders.whose({id: {"=": "${escapeJS(id)}"}});
-    if (rems.length === 0) throw new Error("Reminder not found: ${escapeJS(id)}");
-    var r = rems[0];
-    r.completed = true;
-    JSON.stringify({ success: true, id: r.id(), name: r.name() });
-  `;
-}
-function deleteReminderScript(id) {
-  return `
-    var app = Application("Reminders");
-    var rems = app.reminders.whose({id: {"=": "${escapeJS(id)}"}});
-    if (rems.length === 0) throw new Error("Reminder not found: ${escapeJS(id)}");
-    var r = rems[0];
-    var name = r.name();
-    var rid = r.id();
-    app.delete(r);
-    JSON.stringify({ success: true, id: rid, name: name });
-  `;
-}
-
 // dist/tools/write.js
+async function withFlag(result, flagged) {
+  if (flagged === void 0)
+    return result;
+  if (await setFlagged(result.id, flagged))
+    return { ...result, flagged };
+  return {
+    ...result,
+    warning: "Saved, but the flag could not be set: macOS does not expose flags for shared or grouped lists to scripts."
+  };
+}
 function registerWriteTools(server2) {
   server2.registerTool("reminders_create_reminder", {
     title: "Create a reminder",
-    description: "Create a new reminder in Apple Reminders.\n\nArgs:\n  - title: Title of the reminder (required)\n  - notes: Additional notes/description\n  - listName: Name of the list to add to (uses default list if omitted)\n  - dueDate: Due date in ISO 8601 format (e.g., '2026-04-11' or '2026-04-11T09:00:00')\n  - remindMeDate: Alert date/time in ISO 8601 format\n  - priority: 0 = none, 1 = high, 5 = medium, 9 = low\n  - flagged: Whether to flag the reminder\n\nReturns: { id, name } of the created reminder",
+    description: "Create a new reminder in Apple Reminders.\n\nArgs:\n  - title: Title of the reminder (required)\n  - notes: Additional notes/description\n  - listName: Name of the list to add to (uses default list if omitted). Shared and grouped lists work.\n  - listId: List ID from reminders_get_lists; wins over listName\n  - dueDate: Due date in ISO 8601 format (e.g., '2026-04-11' for all-day or '2026-04-11T09:00:00' local time)\n  - remindMeDate: Alert date/time in ISO 8601 format\n  - priority: 0 = none, 1 = high, 5 = medium, 9 = low\n  - flagged: Whether to flag the reminder\n\nReturns: the created Reminder",
     inputSchema: external_exports.object({
       title: external_exports.string().describe("Title of the reminder"),
       notes: external_exports.string().optional().describe("Additional notes/description"),
       listName: external_exports.string().optional().describe("Name of the list to add to (uses default list if omitted)"),
+      listId: external_exports.string().optional().describe("List ID from reminders_get_lists; wins over listName"),
       dueDate: external_exports.string().optional().describe("Due date in ISO 8601 format (e.g., '2026-04-11')"),
       remindMeDate: external_exports.string().optional().describe("Alert date/time in ISO 8601 format"),
       priority: external_exports.number().min(0).max(9).optional().describe("0 = none, 1 = high, 5 = medium, 9 = low"),
@@ -21313,15 +21171,16 @@ function registerWriteTools(server2) {
     }
   }, async (params) => {
     try {
-      const result = await runJXA(createReminderScript({
+      const created = await runHelper("create", {
         title: params.title,
         notes: params.notes,
         listName: params.listName,
+        listId: params.listId,
         dueDate: params.dueDate,
         remindMeDate: params.remindMeDate,
-        priority: params.priority,
-        flagged: params.flagged
-      }));
+        priority: params.priority
+      });
+      const result = await withFlag(created, params.flagged);
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };
@@ -21336,7 +21195,7 @@ function registerWriteTools(server2) {
   });
   server2.registerTool("reminders_update_reminder", {
     title: "Update a reminder",
-    description: "Update an existing reminder in Apple Reminders by ID. Only provided fields are updated.\n\nArgs:\n  - id: The unique ID of the reminder to update (required)\n  - title: New title\n  - notes: New notes (replaces existing)\n  - dueDate: New due date in ISO 8601 format\n  - remindMeDate: New alert date/time in ISO 8601 format\n  - priority: 0 = none, 1 = high, 5 = medium, 9 = low\n  - flagged: Whether to flag the reminder\n\nReturns: { success, id, name }",
+    description: "Update an existing reminder in Apple Reminders by ID. Only provided fields are updated.\n\nArgs:\n  - id: The unique ID of the reminder to update (required)\n  - title: New title\n  - notes: New notes (replaces existing)\n  - dueDate: New due date in ISO 8601 format\n  - remindMeDate: New alert date/time in ISO 8601 format\n  - priority: 0 = none, 1 = high, 5 = medium, 9 = low\n  - flagged: Whether to flag the reminder\n  - listName / listId: Move the reminder to this list\n\nReturns: { success, id, name }",
     inputSchema: external_exports.object({
       id: external_exports.string().describe("The unique ID of the reminder to update"),
       title: external_exports.string().optional().describe("New title"),
@@ -21344,7 +21203,9 @@ function registerWriteTools(server2) {
       dueDate: external_exports.string().optional().describe("New due date in ISO 8601 format"),
       remindMeDate: external_exports.string().optional().describe("New alert date/time in ISO 8601 format"),
       priority: external_exports.number().min(0).max(9).optional().describe("0 = none, 1 = high, 5 = medium, 9 = low"),
-      flagged: external_exports.boolean().optional().describe("Whether to flag")
+      flagged: external_exports.boolean().optional().describe("Whether to flag"),
+      listName: external_exports.string().optional().describe("Move the reminder to the list with this name"),
+      listId: external_exports.string().optional().describe("Move the reminder to the list with this ID")
     }).strict(),
     annotations: {
       readOnlyHint: false,
@@ -21354,15 +21215,17 @@ function registerWriteTools(server2) {
     }
   }, async (params) => {
     try {
-      const result = await runJXA(updateReminderScript({
+      const updated = await runHelper("update", {
         id: params.id,
         title: params.title,
         notes: params.notes,
         dueDate: params.dueDate,
         remindMeDate: params.remindMeDate,
         priority: params.priority,
-        flagged: params.flagged
-      }));
+        listName: params.listName,
+        listId: params.listId
+      });
+      const result = await withFlag(updated, params.flagged);
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };
@@ -21389,7 +21252,9 @@ function registerWriteTools(server2) {
     }
   }, async (params) => {
     try {
-      const result = await runJXA(completeReminderScript(params.id));
+      const result = await runHelper("complete", {
+        id: params.id
+      });
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };
@@ -21416,7 +21281,9 @@ function registerWriteTools(server2) {
     }
   }, async (params) => {
     try {
-      const result = await runJXA(deleteReminderScript(params.id));
+      const result = await runHelper("delete", {
+        id: params.id
+      });
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
       };

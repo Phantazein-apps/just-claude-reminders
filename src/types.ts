@@ -4,15 +4,17 @@ export interface Reminder {
   body: string | null;
   completed: boolean;
   completionDate: string | null;
-  dueDate: string | null;
+  dueDate: string | null; // "YYYY-MM-DD" for all-day, ISO 8601 otherwise
   remindMeDate: string | null;
   priority: number; // 0 = none, 1 = high, 5 = medium, 9 = low
-  flagged: boolean;
-  list: string;
+  list: string | null;
+  listId: string | null;
 }
 
 export interface ReminderList {
   id: string;
   name: string;
   color: string | null;
+  account: string;
+  writable: boolean;
 }

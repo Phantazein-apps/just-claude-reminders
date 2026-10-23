@@ -1,11 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { runJXA } from "../utils.js";
-import {
-  getListsScript,
-  getRemindersScript,
-  getReminderByIdScript,
-} from "../applescript/queries.js";
+import { runHelper } from "../utils.js";
 import type { Reminder, ReminderList } from "../types.js";
 
 export function registerReadTools(server: McpServer): void {
@@ -15,9 +10,11 @@ export function registerReadTools(server: McpServer): void {
     {
       title: "List reminders",
       description:
-        "List reminders from Apple Reminders with optional filters and pagination.\n\n" +
+        "List reminders from Apple Reminders with optional filters and pagination. " +
+        "Covers every list, including shared lists and lists inside groups.\n\n" +
         "Args:\n" +
         "  - listName: Filter by reminder list name\n" +
+        "  - listId: Filter by list ID (from reminders_get_lists); wins over listName\n" +
         "  - completed: Filter by completion status (true/false/omit for all)\n" +
         "  - search: Case-insensitive substring match against title and notes\n" +
         "  - limit: Max results to return (default 50, max 200)\n" +
@@ -29,6 +26,10 @@ export function registerReadTools(server: McpServer): void {
             .string()
             .optional()
             .describe("Filter by reminder list name"),
+          listId: z
+            .string()
+            .optional()
+            .describe("Filter by list ID (from reminders_get_lists)"),
           completed: z
             .boolean()
             .optional()
@@ -63,21 +64,20 @@ export function registerReadTools(server: McpServer): void {
     },
     async (params) => {
       try {
-        const result = await runJXA<{
+        const result = await runHelper<{
           items: Reminder[];
           total_available: number;
           offset: number;
           limit: number;
           has_more: boolean;
-        }>(
-          getRemindersScript({
-            listName: params.listName,
-            completed: params.completed,
-            search: params.search,
-            limit: params.limit ?? 50,
-            offset: params.offset ?? 0,
-          })
-        );
+        }>("get", {
+          listName: params.listName,
+          listId: params.listId,
+          completed: params.completed,
+          search: params.search,
+          limit: params.limit ?? 50,
+          offset: params.offset ?? 0,
+        });
         return {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         };
@@ -116,9 +116,7 @@ export function registerReadTools(server: McpServer): void {
     },
     async (params) => {
       try {
-        const result = await runJXA<Reminder>(
-          getReminderByIdScript(params.id)
-        );
+        const result = await runHelper<Reminder>("get-one", { id: params.id });
         return {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         };
@@ -139,8 +137,8 @@ export function registerReadTools(server: McpServer): void {
     {
       title: "List reminder lists",
       description:
-        "List all reminder lists in Apple Reminders.\n\n" +
-        "Returns: Array of { id, name, color }",
+        "List all reminder lists in Apple Reminders, including shared lists and lists inside groups.\n\n" +
+        "Returns: Array of { id, name, color, account, writable }",
       inputSchema: z.object({}).strict(),
       annotations: {
         readOnlyHint: true,
@@ -151,7 +149,7 @@ export function registerReadTools(server: McpServer): void {
     },
     async () => {
       try {
-        const result = await runJXA<ReminderList[]>(getListsScript());
+        const result = await runHelper<ReminderList[]>("lists");
         return {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         };

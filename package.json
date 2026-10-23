@@ -1,7 +1,7 @@
 {
   "name": "reminders-mcp",
   "version": "1.0.0",
-  "description": "MCP server for Apple Reminders — read, create, complete, and delete reminders via JXA",
+  "description": "MCP server for Apple Reminders — read, create, complete, and delete reminders via EventKit, including shared and grouped lists",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "tsc && node esbuild.config.js",
+    "build:helper": "./helper/build.sh",
     "dev": "tsc --watch",
     "start": "node dist/index.js"
   },
@@ -16,7 +17,8 @@
     "node": ">=18"
   },
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "keywords": [
     "mcp",

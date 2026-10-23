@@ -1,48 +1,42 @@
 import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+const HELPER_PATH = fileURLToPath(new URL("../bin/reminders-helper", import.meta.url));
 /**
- * Escape a string for safe interpolation inside JXA template literals.
+ * Run a command in the EventKit helper. EventKit sees every list, including
+ * shared lists and lists inside groups, which the Reminders scripting
+ * dictionary (JXA/AppleScript) silently omits.
  */
-export function escapeJS(str) {
-    return str
-        .replace(/\\/g, "\\\\")
-        .replace(/"/g, '\\"')
-        .replace(/\n/g, "\\n")
-        .replace(/\r/g, "\\r");
-}
-/**
- * Execute a JXA (JavaScript for Automation) script via osascript.
- */
-export async function runJXA(script) {
+export async function runHelper(command, args = {}) {
+    const payload = JSON.stringify(Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined)));
     return new Promise((resolve, reject) => {
-        execFile("osascript", ["-l", "JavaScript", "-e", script], { timeout: 30_000, maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
+        execFile(HELPER_PATH, [command, payload], { timeout: 60_000, maxBuffer: 20 * 1024 * 1024 }, (error, stdout, stderr) => {
             if (error) {
-                const msg = stderr || error.message;
-                // Translate common AppleScript errors
-                if (msg.includes("-1728")) {
-                    reject(new Error("Item not found. It may have been deleted."));
-                }
-                else if (msg.includes("-600")) {
-                    reject(new Error("Reminders is not running. Please open the Reminders app."));
-                }
-                else if (msg.includes("-1743")) {
-                    reject(new Error("Permission denied. Grant automation access in System Settings → Privacy & Security → Automation."));
-                }
-                else {
-                    reject(new Error(`JXA error: ${msg}`));
-                }
-                return;
-            }
-            const trimmed = stdout.trim();
-            if (!trimmed) {
-                resolve(undefined);
+                reject(new Error(stderr.trim() || error.message));
                 return;
             }
             try {
-                resolve(JSON.parse(trimmed));
+                resolve(JSON.parse(stdout));
             }
             catch {
-                resolve(trimmed);
+                reject(new Error(`Unexpected helper output: ${stdout.slice(0, 200)}`));
             }
         });
+    });
+}
+function escapeJS(str) {
+    return JSON.stringify(str).slice(1, -1);
+}
+/**
+ * EventKit has no public "flagged" property, so flags are set through the
+ * scripting dictionary. Returns false when the reminder lives in a list the
+ * scripting dictionary cannot see.
+ */
+export async function setFlagged(id, flagged) {
+    const script = `
+    var rems = Application("Reminders").reminders.whose({id: {"=": "x-apple-reminder://${escapeJS(id)}"}});
+    if (rems.length === 0) { "false"; } else { rems[0].flagged = ${flagged}; "true"; }
+  `;
+    return new Promise((resolve) => {
+        execFile("osascript", ["-l", "JavaScript", "-e", script], { timeout: 60_000 }, (error, stdout) => resolve(!error && stdout.trim() === "true"));
     });
 }

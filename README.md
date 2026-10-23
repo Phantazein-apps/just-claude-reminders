@@ -6,9 +6,21 @@ Built with the same architecture as [just-claude-things](https://github.com/Phan
 
 ## Requirements
 
-- macOS (uses JavaScript for Automation / JXA)
+- macOS 13 or later
 - Node.js 18+
-- Automation permission for the Reminders app (granted on first use)
+- Reminders access for your Claude app (granted on first use)
+
+## How it works
+
+The server talks to Reminders through EventKit, via a small native helper (`bin/reminders-helper`, a universal arm64/x86_64 binary built from `helper/main.swift`). EventKit sees every list, including shared lists and lists inside groups. The AppleScript/JXA interface leaves those lists out without any error.
+
+Flags are the one exception: EventKit has no public flag property, so `flagged` is set through AppleScript, which can take a few seconds.
+
+To rebuild the helper after changing `helper/main.swift` (requires Xcode Command Line Tools):
+
+```bash
+npm run build:helper
+```
 
 ## Installation
 
@@ -71,16 +83,16 @@ claude mcp add reminders -- node /path/to/just-claude-reminders/dist/index.js
 
 | Tool | Description |
 |------|-------------|
-| `reminders_get_reminders` | List reminders with filters (list, completed, search) and pagination |
+| `reminders_get_reminders` | List reminders with filters (list name or ID, completed, search) and pagination |
 | `reminders_get_reminder` | Get a single reminder by ID |
-| `reminders_get_lists` | List all reminder lists |
+| `reminders_get_lists` | List all reminder lists, including shared and grouped lists |
 
 ### Write
 
 | Tool | Description |
 |------|-------------|
 | `reminders_create_reminder` | Create a new reminder with title, notes, due date, alert, priority, flag |
-| `reminders_update_reminder` | Update an existing reminder (partial updates supported) |
+| `reminders_update_reminder` | Update an existing reminder or move it to another list (partial updates supported) |
 | `reminders_complete_reminder` | Mark a reminder as complete |
 | `reminders_delete_reminder` | Permanently delete a reminder |
 
@@ -97,9 +109,11 @@ claude mcp add reminders -- node /path/to/just-claude-reminders/dist/index.js
 
 ## Permissions
 
-On first use, macOS will ask you to grant automation access. Go to:
+On first use, macOS asks whether your Claude app (or terminal) may access Reminders. If you declined, turn it on in:
 
-**System Settings → Privacy & Security → Automation** and enable access for your terminal/Claude app to control Reminders.
+**System Settings → Privacy & Security → Reminders**
+
+Setting flags also needs **Privacy & Security → Automation → Reminders**.
 
 ## License
 

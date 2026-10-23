@@ -282,13 +282,15 @@ def configure_ai_clients(install_dir: Path) -> bool:
 # ---------------------------------------------------------------------------
 
 def show_permissions_guidance() -> None:
-    print(c(BOLD, "macOS Automation permissions"))
+    print(c(BOLD, "macOS permissions"))
     print()
-    print("  When Claude first uses Reminders, macOS will prompt for Automation access.")
+    print("  When Claude first uses Reminders, macOS will ask for Reminders access.")
     print("  If the prompt doesn't appear, grant it manually:")
     print()
-    print(f"    {BOLD}System Settings → Privacy & Security → Automation{NC}")
-    print(f"    Enable access for your terminal / Claude Desktop to control {BOLD}Reminders{NC}")
+    print(f"    {BOLD}System Settings → Privacy & Security → Reminders{NC}")
+    print(f"    Enable access for your terminal / Claude Desktop")
+    print()
+    print(f"  Setting flags also uses {BOLD}Privacy & Security → Automation → Reminders{NC}.")
     print()
 
 # ---------------------------------------------------------------------------
